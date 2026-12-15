@@ -115,7 +115,7 @@ func main() {
 	go e.docker.watch(ctx, e.hub)
 	go e.pollHistory(ctx)
 	go e.watchConfig(ctx, cfg.loadPanel)
-	go e.applyRoutes(ctx)
+	go e.keepRoutes(ctx)
 
 	srv := &http.Server{
 		Addr:              cfg.listen,

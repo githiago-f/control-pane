@@ -159,7 +159,20 @@ func (r *routesConfig) caddyfile() (sites, paths string) {
 	return s.String(), p.String()
 }
 
-// applyRoutes writes the files when they changed and reloads Caddy.
+// keepRoutes applies the routes now and every 30 s after, so a reload that failed (Caddy
+// restarting at the same moment) is retried until Caddy has them.
+func (e *engine) keepRoutes(ctx context.Context) {
+	for {
+		e.applyRoutes(ctx)
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(30 * time.Second):
+		}
+	}
+}
+
+// applyRoutes writes the files when they differ from routes.json and reloads Caddy.
 func (e *engine) applyRoutes(ctx context.Context) {
 	dir := e.env.routesDir
 	p := e.config()
@@ -196,10 +209,10 @@ func (e *engine) applyRoutes(ctx context.Context) {
 	}
 	out, err := e.docker.exec(ctx, p.Routes.Caddy.Service, "caddy", "reload", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile")
 	if err != nil {
-		log.Printf("routes: Caddy refused them, previous routes kept: %v %s", err, out)
+		log.Printf("routes: Caddy did not reload, previous routes kept (retried in 30 s): %v %s", err, out)
 		_ = write(func(n string) []byte { return old[n] })
 		e.mu.Lock()
-		e.panel.Errors = append(e.panel.Errors, "routes.json: Caddy refused the new routes: "+clip(out+err.Error(), 400))
+		e.panel.Errors = append(e.panel.Errors, "routes.json: Caddy did not take the new routes: "+clip(out+err.Error(), 400))
 		e.mu.Unlock()
 		return
 	}

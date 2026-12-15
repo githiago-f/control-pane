@@ -114,7 +114,7 @@ func (e *engine) watchConfig(ctx context.Context, load func() (*panelConfig, err
 			e.mu.Lock()
 			e.panel = next
 			e.mu.Unlock()
-			e.applyRoutes(ctx)
+			go e.applyRoutes(ctx)
 		}
 		e.hub.send([]byte(`{"config":true}`))
 		log.Printf("config reloaded")
