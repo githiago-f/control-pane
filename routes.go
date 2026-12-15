@@ -34,7 +34,7 @@ type route struct {
 }
 
 type routesConfig struct {
-	Domain string   `json:"domain,omitempty"`
+	Domain string `json:"domain,omitempty"`
 	Caddy  struct {
 		Service string `json:"service,omitempty"` // compose service of Caddy, for the reload
 	} `json:"caddy"`
@@ -251,7 +251,9 @@ func (d *dockerClient) exec(ctx context.Context, service string, cmd ...string) 
 	if err != nil {
 		return "", err
 	}
-	var created struct{ ID string `json:"Id"` }
+	var created struct {
+		ID string `json:"Id"`
+	}
 	err = json.NewDecoder(res.Body).Decode(&created)
 	res.Body.Close()
 	if err != nil {

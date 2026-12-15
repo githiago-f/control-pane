@@ -31,26 +31,26 @@ type link struct {
 }
 
 type panelConfig struct {
-	Title     string              `json:"title"`
-	Login     string              `json:"login"`  // where to send a visitor without a session; {next} is the page
-	Logout    string              `json:"logout"` // POSTed by the log out button ("" = no button)
-	Cookie    string              `json:"cookie"` // the session cookie the auth service reads
-	Links     []link              `json:"links"`
-	Buttons   []json.RawMessage   `json:"buttons"` // header buttons, as widgets of type "button"
-	Redirects map[string]string   `json:"redirects"`
-	Scripts   []string            `json:"scripts"` // extra widget code, from widgets/
-	Styles    []string            `json:"styles"`  // extra CSS, from assets/
-	Sources   map[string]*source  `json:"sources"`
-	Actions   map[string]*source  `json:"actions"`
-	History   historyConfig       `json:"history"`
-	Formats   map[string]string   `json:"formats"` // named templates the page can reuse
-	Extra     map[string]any      `json:"extra"`   // anything custom widgets want
-	Defaults  map[string]any      `json:"defaults"`
-	Theme     map[string]any      `json:"-"`
-	Tabs      []*tab              `json:"-"`
-	Routes    *routesConfig       `json:"-"`
-	Assets    map[string]fs.FS    `json:"-"` // served file -> layer it comes from
-	Errors    []string            `json:"-"`
+	Title     string             `json:"title"`
+	Login     string             `json:"login"`  // where to send a visitor without a session; {next} is the page
+	Logout    string             `json:"logout"` // POSTed by the log out button ("" = no button)
+	Cookie    string             `json:"cookie"` // the session cookie the auth service reads
+	Links     []link             `json:"links"`
+	Buttons   []json.RawMessage  `json:"buttons"` // header buttons, as widgets of type "button"
+	Redirects map[string]string  `json:"redirects"`
+	Scripts   []string           `json:"scripts"` // extra widget code, from widgets/
+	Styles    []string           `json:"styles"`  // extra CSS, from assets/
+	Sources   map[string]*source `json:"sources"`
+	Actions   map[string]*source `json:"actions"`
+	History   historyConfig      `json:"history"`
+	Formats   map[string]string  `json:"formats"` // named templates the page can reuse
+	Extra     map[string]any     `json:"extra"`   // anything custom widgets want
+	Defaults  map[string]any     `json:"defaults"`
+	Theme     map[string]any     `json:"-"`
+	Tabs      []*tab             `json:"-"`
+	Routes    *routesConfig      `json:"-"`
+	Assets    map[string]fs.FS   `json:"-"` // served file -> layer it comes from
+	Errors    []string           `json:"-"`
 	stamp     string
 }
 
