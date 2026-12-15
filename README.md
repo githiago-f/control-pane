@@ -213,3 +213,12 @@ powerful as root on the box, which is the point, so it listens on loopback only 
 reverse proxy lets only private networks in. The home lab's setup (`setup.sh --profile
 server` in [dev-environment-setup](https://github.com/githiago-f/dev-environment-setup))
 builds and wires it.
+
+## License
+
+Copyright (C) 2026 githiago-f
+
+[GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only). You may use, change and
+share it, but any program that includes it, or a changed version of it, must be published
+under the same license with its source code. That also applies when people only use it over
+a network (a web service), not only when it is distributed.
