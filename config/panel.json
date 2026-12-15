@@ -1,0 +1,52 @@
+{
+  "title": "panel",
+  "login": "/login?next={next}",
+  "logout": "/logout",
+  "cookie": "lab_session",
+  "redirects": {"/monitor/": "/#live"},
+
+  "sources": {
+    "system":         {"type": "builtin", "builtin": "system"},
+    "procs":          {"type": "builtin", "builtin": "procs"},
+    "docker":         {"type": "builtin", "builtin": "docker"},
+    "info":           {"type": "builtin", "builtin": "info"},
+    "units":          {"type": "builtin", "builtin": "units", "every": "5s"},
+    "process":        {"type": "builtin", "builtin": "process", "every": "5s"},
+    "history":        {"type": "builtin", "builtin": "history"},
+    "journal":        {"type": "builtin", "builtin": "journal", "every": "3s"},
+    "container-logs": {"type": "builtin", "builtin": "container-logs", "every": "3s"}
+  },
+
+  "actions": {
+    "signal":    {"type": "builtin", "builtin": "signal", "label": "SIG{signal} → {name} ({pid})", "confirm": "{container|prefix:In container }{container|suffix:. }{cmd}", "done": "SIG{signal} sent to {name}"},
+    "renice":    {"type": "builtin", "builtin": "renice", "label": "nice · {name} ({pid})", "done": "{name} is now nice {nice}"},
+    "container": {"type": "builtin", "builtin": "container", "label": "{action} {name}", "done": "{name}: {action} done"},
+    "unit":      {"type": "builtin", "builtin": "unit", "label": "{action} {unit}", "done": "{unit}: {action} done", "refresh": ["units"]},
+    "power":     {"type": "builtin", "builtin": "power", "label": "{action} {$info.hostname}", "typed": "{$info.hostname}", "danger": true,
+                  "confirm": "{action|map:reboot=It is back in a minute or two.;poweroff=Someone will have to press its power button to start it again.}", "done": "{$info.hostname}: {action} started"}
+  },
+
+  "buttons": [
+    {"label": "journal", "open": {"title": "journal · {$info.hostname}", "widgets": [{"type": "log", "source": "journal"}]}},
+    {"label": "power", "open": {"title": "power · {$info.hostname}", "wide": false, "widgets": [
+      {"type": "text", "text": "Everything on the box stops, including DNS for your network and this page."},
+      {"type": "buttons", "items": [
+        {"label": "reboot…", "danger": true, "action": "power", "params": {"action": "reboot"}},
+        {"label": "power off…", "danger": true, "action": "power", "params": {"action": "poweroff"}}]}]}}
+  ],
+
+  "history": {
+    "series": [
+      {"name": "cpu",   "source": "system", "path": "cpu"},
+      {"name": "temp",  "source": "system", "path": "temp"},
+      {"name": "gpu",   "source": "system", "path": "gpu.busy"},
+      {"name": "load",  "source": "system", "path": "load.0"},
+      {"name": "mem",   "source": "system", "path": "mem.used"},
+      {"name": "swap",  "source": "system", "path": "mem.swapUsed"},
+      {"name": "rx",    "source": "system", "path": "net.in"},
+      {"name": "tx",    "source": "system", "path": "net.out"},
+      {"name": "read",  "source": "system", "path": "io.in"},
+      {"name": "write", "source": "system", "path": "io.out"}
+    ]
+  }
+}

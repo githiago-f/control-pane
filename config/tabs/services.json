@@ -1,0 +1,26 @@
+{
+  "title": "services",
+  "order": 30,
+  "widgets": [
+    {"type": "box", "title": "services", "source": "units", "note": "{.|count:active:failed} failed",
+     "children": [
+       {"type": "table", "id": "units", "class": "spaced", "key": "{name}", "filter": "{name} {description}",
+        "toggles": [{"label": "inactive", "hide": "active == inactive"}],
+        "columns": [
+          {"label": "unit", "value": "{name}", "sort": "name", "asc": true, "class": [["true", "strong"]]},
+          {"label": "state", "value": "{active|map:active=●;failed=✗;*=○} {active} ({sub})", "sort": "active", "asc": true,
+           "class": [["active == active", "ok"], ["active == failed", "bad"], ["active == inactive", "dim"], ["true", "warn"]]},
+          {"label": "at boot", "value": "{enabled}", "class": [["true", "dim"]], "narrow": false},
+          {"label": "mem", "value": "{mem|nz|bytes}", "sort": "mem", "align": "right"},
+          {"label": "description", "value": "{description}", "grow": true, "class": [["true", "dim"]]}
+        ],
+        "buttons": [
+          {"label": "logs", "open": {"title": "journal · {name}", "widgets": [{"type": "log", "source": "journal", "params": {"unit": "{name}"}}]}},
+          {"label": "start", "when": "active != active", "action": "unit", "params": {"unit": "{name}", "action": "start"}},
+          {"label": "restart", "when": "active == active", "action": "unit", "params": {"unit": "{name}", "action": "restart"}, "confirm": "{description}"},
+          {"label": "stop", "when": "active == active", "danger": true, "action": "unit", "params": {"unit": "{name}", "action": "stop"},
+           "confirm": "{description}. If the box depends on it (sshd, docker, networking) you may lose this page or SSH."}
+        ]}
+     ]}
+  ]
+}

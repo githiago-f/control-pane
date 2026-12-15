@@ -1,0 +1,95 @@
+{
+  "title": "live",
+  "order": 10,
+  "layout": {
+    "columns": "minmax(340px, 5fr) minmax(0, 7fr)",
+    "rows": "auto auto auto minmax(0, 1fr)",
+    "areas": ["cpu cpu", "mem proc", "disks proc", "net proc"],
+    "fill": true
+  },
+  "widgets": [
+    {"type": "box", "area": "cpu", "title": "cpu", "color": "mauve", "source": "system",
+     "note": "{mhz|div:1000|fixed:1} GHz{temp|deg|prefix: · }",
+     "layout": {"columns": "minmax(0, 1fr) minmax(250px, 320px)"},
+     "children": [
+       {"type": "braille", "value": "cpu", "max": 100, "gradient": "cpu", "height": 150, "seed": {"source": "history", "series": "cpu"}},
+       {"type": "group", "class": "inset", "children": [
+         {"type": "meters", "labelWidth": "34px", "items": [{"label": "CPU", "value": "cpu", "text": "{cpu|pct}", "gradient": "cpu"}]},
+         {"type": "meters", "labelWidth": "34px", "rows": "cores", "label": "C{_i}", "text": "{value|pct}", "gradient": "cpu"},
+         {"type": "meters", "labelWidth": "34px", "items": [{"label": "GPU", "value": "gpu.busy", "text": "{gpu.busy|pct}", "gradient": "cpu", "when": "gpu",
+                                                             "title": "GPU memory {gpu.vramUsed|bytes} of {gpu.vramTotal|bytes}"}]},
+         {"type": "lines", "items": [{"label": "load avg", "value": "{load|join: }", "title": "1, 5 and 15 minutes"}]}
+       ]}
+     ]},
+
+    {"type": "box", "area": "mem", "title": "mem", "color": "green", "source": "system", "note": "total {mem.total|bytes}",
+     "children": [
+       {"type": "meters", "labelWidth": "76px", "valueWidth": "120px", "items": [
+         {"label": "used",      "value": "mem.used",      "max": "mem.total", "text": "{mem.used|bytes} {mem.used|pctof:mem.total}"},
+         {"label": "available", "value": "mem.available", "max": "mem.total", "text": "{mem.available|bytes} {mem.available|pctof:mem.total}", "gradient": "calm", "warn": 101},
+         {"label": "cached",    "value": "mem.cached",    "max": "mem.total", "text": "{mem.cached|bytes} {mem.cached|pctof:mem.total}", "gradient": "calm", "warn": 101},
+         {"label": "free",      "value": "mem.free",      "max": "mem.total", "text": "{mem.free|bytes} {mem.free|pctof:mem.total}", "gradient": "calm", "warn": 101},
+         {"label": "swap",      "value": "mem.swapUsed",  "max": "mem.swapTotal", "text": "{mem.swapUsed|bytes} {mem.swapUsed|pctof:mem.swapTotal}", "when": "mem.swapTotal"}
+       ]}
+     ]},
+
+    {"type": "box", "area": "disks", "title": "disks", "color": "yellow", "source": "system", "note": "read {io.in|rate} · write {io.out|rate}",
+     "children": [
+       {"type": "repeat", "rows": "mounts", "key": "{device}", "children": [
+         {"type": "lines", "items": [{"label": "{path}", "value": "{free|bytes} free of {total|bytes}", "title": "{device} · {fs}"}]},
+         {"type": "meters", "labelWidth": "44px", "valueWidth": "110px", "items": [{"label": "used", "value": "pct", "text": "{used|bytes} {pct|pct}"}]}
+       ]}
+     ]},
+
+    {"type": "box", "area": "net", "title": "net", "color": "maroon", "source": "system",
+     "note": "{ifaces|where:physical && up|pluck:name|join: · }",
+     "children": [
+       {"type": "braille", "label": "download {net.in|rate}", "value": "net.in", "max": "auto", "min": 10240, "gradient": "in", "height": 70, "seed": {"source": "history", "series": "rx"}},
+       {"type": "braille", "label": "upload {net.out|rate}", "value": "net.out", "max": "auto", "min": 10240, "gradient": "out", "height": 70, "seed": {"source": "history", "series": "tx"}},
+       {"type": "lines", "rows": "ifaces|where:up && physical || addrs", "label": "{name}",
+        "value": "↓ {in|rate} ↑ {out|rate}  total ↓ {totalIn|bytes} ↑ {totalOut|bytes}", "title": "{addrs|join: }"}
+     ]},
+
+    {"type": "box", "area": "proc", "title": "proc", "color": "blue", "fill": true,
+     "children": [
+       {"type": "table", "id": "procs", "source": "procs", "fill": true, "keys": true, "key": "{pid}:{start}",
+        "sort": "cpu", "desc": true, "filter": "{pid} {name} {cmd} {user} {container}",
+        "tree": {"id": "pid", "parent": "ppid"},
+        "toggles": [{"label": "kernel", "hide": "kernel"}],
+        "columns": [
+          {"label": "pid", "value": "{pid}", "sort": "pid", "asc": true, "align": "right"},
+          {"label": "program", "value": "{name}", "sort": "name", "asc": true, "tree": true},
+          {"label": "command", "value": "{cmd|or:@name}", "sort": "cmd", "asc": true, "grow": true, "class": [["true", "dim"]]},
+          {"label": "container", "value": "{container}", "sort": "container", "asc": true, "narrow": false},
+          {"label": "thr", "value": "{threads}", "sort": "threads", "align": "right", "narrow": false},
+          {"label": "user", "value": "{user}", "sort": "user", "asc": true, "narrow": false},
+          {"label": "disk", "value": "{io|nz|rate}", "sort": "io", "align": "right", "narrow": false},
+          {"label": "mem", "value": "{mem|bytes}", "sort": "mem", "align": "right"},
+          {"label": "cpu%", "value": "{cpu|fixed:1}", "sort": "cpu", "align": "right", "help": "100% is one full CPU thread",
+           "class": [["cpu >= 80", "bad"], ["cpu >= 30", "warn"], ["cpu < 0.05", "idle"]]}
+        ],
+        "open": {"title": "{name} · {pid}", "wide": false, "widgets": [
+          {"type": "fields", "source": "process", "params": {"pid": "{pid}", "start": "{start}"}, "items": [
+            {"label": "command", "value": "{cmd|or:[kernel thread]}"}, {"label": "program", "value": "{exe}"},
+            {"label": "directory", "value": "{cwd}"}, {"label": "container", "value": "{container}"}, {"label": "cgroup", "value": "{cgroup}"},
+            {"label": "user", "value": "{user}"}, {"label": "parent", "value": "{ppid}"}, {"label": "started", "value": "{started|datetime}"},
+            {"label": "state", "value": "{state|map:R=running;S=sleeping;D=waiting for I/O;Z=zombie;T=stopped;I=idle}"},
+            {"label": "threads", "value": "{threads}"}, {"label": "nice", "value": "{nice}"}, {"label": "open files", "value": "{files}"},
+            {"label": "memory", "value": "{mem|bytes}"}, {"label": "cpu", "value": "{cpu|fixed:1}%"}]},
+          {"type": "buttons", "items": [
+            {"label": "SIGTERM", "action": "signal", "params": {"pid": "{pid}", "start": "{start}", "signal": "TERM"}},
+            {"label": "SIGKILL", "action": "signal", "danger": true, "params": {"pid": "{pid}", "start": "{start}", "signal": "KILL"}},
+            {"label": "SIGHUP", "action": "signal", "params": {"pid": "{pid}", "start": "{start}", "signal": "HUP"}},
+            {"label": "SIGSTOP", "action": "signal", "params": {"pid": "{pid}", "start": "{start}", "signal": "STOP"}},
+            {"label": "SIGCONT", "action": "signal", "params": {"pid": "{pid}", "start": "{start}", "signal": "CONT"}},
+            {"label": "nice…", "action": "renice", "params": {"pid": "{pid}", "start": "{start}"}}]}
+        ]},
+        "selected": [
+          {"label": "terminate", "key": "t", "action": "signal", "params": {"pid": "{pid}", "start": "{start}", "signal": "TERM"}},
+          {"label": "kill", "key": "k", "danger": true, "action": "signal", "params": {"pid": "{pid}", "start": "{start}", "signal": "KILL"}},
+          {"label": "nice", "key": "n", "action": "renice", "params": {"pid": "{pid}", "start": "{start}"}}
+        ],
+        "count": "{selected.name|suffix: }{selected.pid|suffix: · }{shown} of {total} processes"}
+     ]}
+  ]
+}

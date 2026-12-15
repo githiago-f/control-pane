@@ -1,0 +1,5 @@
+data
+.git
+*.md
+deploy
+control-pane

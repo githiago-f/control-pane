@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>panel</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<script src="core.js"></script>
+<script src="widgets.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand"><span id="brand-title"></span> <span id="brand-host"></span></div>
+  <nav id="links" aria-label="Other services"></nav>
+  <div class="spacer"></div>
+  <span id="live" class="live" role="status">connecting</span>
+  <div id="buttons" class="row"></div>
+</header>
+<div class="tabbar">
+  <div id="tabs" role="tablist" aria-label="Views"></div>
+  <span class="spacer"></span>
+  <span id="facts" class="dim"></span>
+</div>
+<div id="errors" class="errors" role="alert" hidden></div>
+<main id="main"></main>
+<div id="toast" role="status" aria-live="polite"></div>
+<dialog id="dialog"></dialog>
+<noscript>This page needs JavaScript.</noscript>
+</body>
+</html>

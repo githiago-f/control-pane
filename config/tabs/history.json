@@ -1,0 +1,16 @@
+{
+  "title": "history",
+  "order": 40,
+  "widgets": [
+    {"type": "history", "source": "history", "charts": [
+      {"title": "cpu", "format": "pct", "max": 100, "series": [{"name": "cpu", "label": "cpu"}]},
+      {"title": "cpu temperature", "format": "deg", "max": 100, "series": [{"name": "temp", "label": "cpu", "color": "out"}]},
+      {"title": "memory", "format": "bytes", "binary": true, "max": {"source": "system", "path": "mem.total"},
+       "series": [{"name": "mem", "label": "used"}, {"name": "swap", "label": "swap"}]},
+      {"title": "load average", "format": "fixed:2", "min": 4, "series": [{"name": "load", "label": "1 min"}]},
+      {"title": "network", "format": "rate", "binary": true, "series": [{"name": "rx", "label": "download"}, {"name": "tx", "label": "upload"}]},
+      {"title": "disk", "format": "rate", "binary": true, "series": [{"name": "read", "label": "read"}, {"name": "write", "label": "write"}]},
+      {"title": "gpu", "format": "pct", "max": 100, "hideEmpty": true, "series": [{"name": "gpu", "label": "gpu"}]}
+    ]}
+  ]
+}

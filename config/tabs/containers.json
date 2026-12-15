@@ -1,0 +1,27 @@
+{
+  "title": "containers",
+  "order": 20,
+  "widgets": [
+    {"type": "box", "title": "containers", "color": "s2", "source": "docker",
+     "note": "{containers|count:state:running} of {containers|len} running{error|prefix: · }",
+     "children": [
+       {"type": "table", "class": "spaced", "rows": "containers", "key": "{id}", "sort": "name",
+        "columns": [
+          {"label": "name", "value": "{name}", "sort": "name", "asc": true, "class": [["true", "strong"]]},
+          {"label": "state", "value": "● {state}", "sort": "state", "class": [["state == running", "ok"], ["state != running", "bad"]]},
+          {"label": "status", "value": "{status}", "class": [["true", "dim"]], "narrow": false},
+          {"label": "cpu%", "value": "{cpu|fixed:1}", "sort": "cpu", "align": "right"},
+          {"label": "mem", "value": "{mem|nz|bytes}", "sort": "mem", "align": "right"},
+          {"label": "image", "value": "{image}", "class": [["true", "dim"]], "narrow": false, "grow": true}
+        ],
+        "buttons": [
+          {"label": "logs", "open": {"title": "logs · {name}", "widgets": [{"type": "log", "source": "container-logs", "params": {"id": "{id}"}}]}},
+          {"label": "start", "when": "state != running", "action": "container", "params": {"id": "{id}", "action": "start"}},
+          {"label": "restart", "when": "state == running", "action": "container", "params": {"id": "{id}", "action": "restart"},
+           "confirm": "It is unavailable for a few seconds.{self|yesno: This page reconnects by itself./}"},
+          {"label": "stop", "when": "state == running && !self", "danger": true, "action": "container", "params": {"id": "{id}", "action": "stop"},
+           "confirm": "{service|map:caddy=Caddy serves this page: it stays unreachable until you start it over SSH.;labctl=labctl checks logins: this page cannot be used until it runs again.;adguardhome=AdGuard is the DNS server: names stop resolving for the devices that use it.;*=It stays stopped until you start it again.}"}
+        ]}
+     ]}
+  ]
+}

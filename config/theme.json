@@ -1,0 +1,21 @@
+{
+  "vars": {
+    "--base": "#1e1e2e", "--mantle": "#181825", "--crust": "#11111b",
+    "--s0": "#313244", "--s1": "#45475a", "--s2": "#585b70", "--o1": "#7f849c", "--o2": "#9399b2",
+    "--text": "#cdd6f4", "--sub": "#a6adc8",
+    "--accent": "#cba6f7", "--brand": "#fab387", "--ok": "#a6e3a1", "--bad": "#f38ba8", "--warn": "#f9e2af",
+    "--mauve": "#cba6f7", "--green": "#a6e3a1", "--yellow": "#f9e2af", "--red": "#f38ba8", "--peach": "#fab387",
+    "--maroon": "#eba0ac", "--blue": "#89b4fa", "--sky": "#89dceb", "--teal": "#94e2d5", "--lavender": "#b4befe",
+    "--in": "#5b8def", "--out": "#e0823d",
+    "--font": "\"JetBrainsMono Nerd Font\", \"JetBrains Mono\", ui-monospace, Menlo, Consolas, monospace",
+    "--radius": "9px"
+  },
+  "gradients": {
+    "default": ["#a6e3a1", "#f9e2af", "#f38ba8"],
+    "cpu":     ["#94e2d5", "#74c7ec", "#cba6f7", "#f38ba8"],
+    "calm":    ["#89dceb", "#89b4fa", "#b4befe"],
+    "in":      ["#3d62ab", "#5b8def", "#a9c4fb"],
+    "out":     ["#9c5a2a", "#e0823d", "#f7c59f"]
+  },
+  "palette": ["#5b8def", "#e0823d", "#4fae7b", "#c06fd0"]
+}
