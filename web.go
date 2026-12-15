@@ -227,10 +227,16 @@ func (s *server) config(w http.ResponseWriter, _ *http.Request) {
 		}
 		return out
 	}
+	errs := append([]string{}, p.Errors...)
+	s.eng.mu.RLock()
+	if s.eng.routeErr != "" {
+		errs = append(errs, s.eng.routeErr)
+	}
+	s.eng.mu.RUnlock()
 	reply(w, map[string]any{
 		"title": p.Title, "logout": p.Logout, "links": append(append([]link{}, p.Links...), p.Routes.links()...),
 		"buttons": p.Buttons, "tabs": tabs, "sources": describe(p.Sources), "actions": describe(p.Actions),
-		"theme": p.Theme, "formats": p.Formats, "extra": p.Extra, "defaults": p.Defaults, "errors": p.Errors,
+		"theme": p.Theme, "formats": p.Formats, "extra": p.Extra, "defaults": p.Defaults, "errors": errs,
 		"scripts": asset("widgets", p.Scripts), "styles": asset("assets", p.Styles),
 		"info": s.eng.info, "interval": s.env.interval.Milliseconds(), "stamp": len(p.stamp),
 	})

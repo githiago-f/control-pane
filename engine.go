@@ -71,6 +71,8 @@ type engine struct {
 	polled map[string]cached // sources that history reads, by source name
 	cache  map[string]cached
 	prev   map[string]float64 // counters, for series with "rate"
+
+	routeErr string // the last Caddy reload that failed, until one succeeds
 }
 
 func newEngine(env config, hist *history, p *panelConfig) *engine {

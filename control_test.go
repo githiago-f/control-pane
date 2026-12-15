@@ -316,9 +316,10 @@ func TestHTTPSource(t *testing.T) {
 }
 
 func TestRoutes(t *testing.T) {
+	t.Setenv("GRAF_URL", "http://127.0.0.1:3001")
 	r := (&routesConfig{}).merge(&routesConfig{Domain: "lab.test", Routes: []*route{
 		{Name: "adguard", Host: "adguard", Upstream: "127.0.0.1:3000", Login: true, Nav: true},
-		{Name: "graf", Path: "/grafana", Upstream: "127.0.0.1:3001", Login: true},
+		{Name: "graf", Path: "/grafana", Upstream: "${GRAF_URL}/", Login: true},
 		{Name: "evil", Host: "x {\n}", Upstream: "127.0.0.1:1"},
 		{Name: "evil2", Host: "ok", Upstream: "127.0.0.1:1 {\nrespond hi\n}"},
 		{Name: "admin", Host: "admin", Upstream: "127.0.0.1:1"},
@@ -330,7 +331,7 @@ func TestRoutes(t *testing.T) {
 	if !strings.Contains(sites, "adguard.{$LAB_DOMAIN} {\n\timport lab_tls\n\timport private_only\n\timport lab_login\n\treverse_proxy 127.0.0.1:3000\n}") {
 		t.Fatal(sites)
 	}
-	if !strings.Contains(paths, "forward_auth /grafana* 127.0.0.1:{$LABCTL_PORT}") || !strings.Contains(paths, "reverse_proxy /grafana* 127.0.0.1:3001") {
+	if !strings.Contains(paths, "forward_auth /grafana* 127.0.0.1:{$LABCTL_PORT}") || !strings.Contains(paths, "reverse_proxy /grafana* http://127.0.0.1:3001") {
 		t.Fatal(paths)
 	}
 	if l := r.links(); len(l) != 1 || l[0].Href != "https://adguard.lab.test/" {

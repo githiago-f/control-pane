@@ -27,7 +27,7 @@ type route struct {
 	Label    string `json:"label,omitempty"`
 	Host     string `json:"host,omitempty"` // <host>.<domain>
 	Path     string `json:"path,omitempty"` // or a path of the admin site, e.g. /grafana
-	Upstream string `json:"upstream"`       // host:port
+	Upstream string `json:"upstream"`       // host:port or http://host:port; ${VAR} allowed
 	Login    bool   `json:"login,omitempty"`
 	Nav      bool   `json:"nav,omitempty"` // a link in the header
 	Enabled  *bool  `json:"enabled,omitempty"`
@@ -68,7 +68,7 @@ func (r *routesConfig) merge(l *routesConfig) *routesConfig {
 var (
 	hostLabel = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
 	routePath = regexp.MustCompile(`^/[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*$`)
-	upstream  = regexp.MustCompile(`^[A-Za-z0-9.-]+:[0-9]{1,5}$`)
+	upstream  = regexp.MustCompile(`^(http://)?[A-Za-z0-9.-]+:[0-9]{1,5}$`)
 	reserved  = map[string]bool{"admin": true, "push": true}
 )
 
@@ -87,6 +87,7 @@ func (r *routesConfig) check() []string {
 	kept := r.Routes[:0]
 	for _, x := range r.Routes {
 		var err error
+		x.Upstream = strings.TrimSuffix(fill(x.Upstream, nil, same), "/") // "${ADGUARD_URL}"
 		switch {
 		case !idPattern.MatchString(x.Name):
 			err = fmt.Errorf("name: a-z, 0-9, - and _")
@@ -97,7 +98,7 @@ func (r *routesConfig) check() []string {
 		case x.Path != "" && !routePath.MatchString(x.Path):
 			err = fmt.Errorf("path %q: like /grafana", x.Path)
 		case !upstream.MatchString(x.Upstream):
-			err = fmt.Errorf("upstream %q: host:port", x.Upstream)
+			err = fmt.Errorf("upstream %q: host:port or http://host:port (is its variable set?)", x.Upstream)
 		}
 		if err != nil {
 			errs = append(errs, fmt.Sprintf("route %q: %v", x.Name, err))
@@ -189,6 +190,9 @@ func (e *engine) applyRoutes(ctx context.Context) {
 		changed = changed || err != nil || string(b) != body
 	}
 	if !changed {
+		e.mu.Lock()
+		e.routeErr = ""
+		e.mu.Unlock()
 		return
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -212,10 +216,13 @@ func (e *engine) applyRoutes(ctx context.Context) {
 		log.Printf("routes: Caddy did not reload, previous routes kept (retried in 30 s): %v %s", err, out)
 		_ = write(func(n string) []byte { return old[n] })
 		e.mu.Lock()
-		e.panel.Errors = append(e.panel.Errors, "routes.json: Caddy did not take the new routes: "+clip(out+err.Error(), 400))
+		e.routeErr = "routes.json: Caddy did not take the new routes yet: " + clip(out+err.Error(), 400)
 		e.mu.Unlock()
 		return
 	}
+	e.mu.Lock()
+	e.routeErr = ""
+	e.mu.Unlock()
 	log.Printf("routes: Caddy reloaded with %d route(s)", len(p.Routes.active()))
 }
 
