@@ -171,11 +171,15 @@ func (e *engine) applyRoutes(ctx context.Context) {
 	old := map[string][]byte{}
 	changed := false
 	for name, body := range files {
-		b, _ := os.ReadFile(filepath.Join(dir, name))
+		b, err := os.ReadFile(filepath.Join(dir, name))
 		old[name] = b
-		changed = changed || string(b) != body
+		changed = changed || err != nil || string(b) != body
 	}
 	if !changed {
+		return
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		log.Printf("routes: %v", err)
 		return
 	}
 	write := func(get func(string) []byte) error {
