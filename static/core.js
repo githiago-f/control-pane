@@ -435,8 +435,12 @@ const panel = (() => {
   F('mul', (v, d) => v == null || v === '' ? v : n(v) * n(d));
   F('duration', s => {
     if (s == null || s === '') return '';
+    s = n(s);
+    if (isNaN(s)) return '';
+    const sign = s < 0 ? '-' : '';
+    s = Math.abs(s);
     const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
-    return (d ? d + 'd ' : '') + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+    return sign + (d ? d + 'd ' : '') + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
   });
   const date = v => v == null || v === '' ? null : new Date(typeof v === 'number' && v < 1e12 ? v * 1000 : v);
   F('datetime', v => { const d = date(v); return d && !isNaN(d) ? d.toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }) : v; });

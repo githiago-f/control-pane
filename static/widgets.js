@@ -187,7 +187,7 @@
     const pool = [];
     return {
       update: d => {
-        const items = w.items ? w.items.map(it => ({ it, d })) : rowsOf(d, w.rows).map((r, i) => ({ it: w, d: isObj(r) ? { ...r, _i: i } : { value: r, _i: i } }));
+        const items = w.items ? w.items.filter(it => panel.test(it.when, d)).map(it => ({ it, d })) : rowsOf(d, w.rows).map((r, i) => ({ it: w, d: isObj(r) ? { ...r, _i: i } : { value: r, _i: i } }));
         while (pool.length < items.length) { const l = el('span'), v = el('span', { class: 'dim' }); const n = el('div', { class: 'line' }, l, v); pool.push({ n, l, v }); node.append(n); }
         pool.forEach((p, i) => {
           p.n.hidden = i >= items.length;
