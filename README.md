@@ -28,6 +28,7 @@ panel.json       title, header links and buttons, sources, actions, history seri
 theme.json       CSS variables, gradients, chart palette
 routes.json      other services Caddy serves
 tabs/<id>.json   one tab each: layout, widgets, and its own sources and actions
+modules/<id>.json  one device each: what it measures, what it can do, its cards (merged key by key)
 widgets/*.js     extra widget types (listed in panel.json "scripts")
 assets/*         extra CSS (panel.json "styles"), images
 ```
@@ -61,13 +62,14 @@ must match its declared `pattern` or `enum`.
 
 | key | meaning |
 |---|---|
-| `type` | `http`, `exec` (the host's program, run in `/host`), `file` (on the host), `builtin` |
+| `type` | `http`, `exec` (the host's program, run in `/host`), `file` (on the host), `builtin`; actions also `mqtt` (`broker`, `topic`, `payload`, `retain`) |
+| `login` | http, for a service with a password of its own: `{"url", "body": {"password": "{password}"}, "passwordFile"}`. The panel logs in on a 401 and keeps the cookie in memory |
 | `url`, `method`, `query`, `headers`, `body` | `{param}` is replaced by a parameter (escaped for a URL path), `${VAR}` by the environment. A body string that is exactly `"{param}"` becomes the value itself (map, list) |
 | `session` | pass the visitor's session cookie and Origin on, so the service applies its own login and CSRF checks |
 | `parse` | `json` (http default), `text`, `lines`, `jsonl` |
 | `select` | a dotted path into the result: `data.items.0` |
 | `every` | how often the page refreshes it; `cache` keeps a result on the server |
-| `params` | `{"name": {"pattern": "^…$"}}`, `{"enum": [...]}`, `default`, `optional`, `label`, `secret`; `"type": "map"` (with `keyPattern`) or `"list"` for form data |
+| `params` | `{"name": {"pattern": "^…$"}}`, `{"enum": [...]}`, `default`, `optional`, `label`, `secret`; `"type": "map"` (with `keyPattern`) or `"list"` for form data, `"number"` with `min` and `max` |
 | actions only | `label`, `confirm`, `typed` (text to type, e.g. `"{$info.hostname}"`), `danger`, `done`, `refresh` (sources to reload), `show` (widgets showing the result) |
 
 Builtins: sources `system`, `procs`, `docker` (streamed every tick), `info`, `units`,
@@ -162,6 +164,70 @@ panel.format('shout', v => String(v).toUpperCase() + '!');
 `fetch(source, params)`, `subscribe`, `openWidgets`, `confirm`, `toast`, `gradient`, `color`,
 `build` (child widgets) and `onDestroy`.
 
+## Measurements from devices
+
+Anything on the network can hand in measurements; they become **series**, kept whole for 2 h and as
+averages of 1 min (48 h), 15 min (30 days) and 1 h (400 days) in `DATA_DIR/series`. A series
+holds numbers or short texts (`"open"`), at most one point a second. Limits: 100 series, 40
+per source (about 60 MB of memory with a full year of all of them).
+
+**HTTP.** Create a token for the device (page: *data*; terminal: `control-pane token new
+greenhouse`), then:
+
+    curl -H 'Authorization: Bearer <TOKEN>' https://<panel>/api/ingest \
+      -d '{"values": {"temp": 21.5, "door": "open"}}'
+
+It is stored as `greenhouse.temp` and `greenhouse.door`: the token's name always comes first, so a
+device cannot write another's series. Also accepted: `{"series": "temp", "value": 21.5, "unit":
+"°C", "label": "greenhouse", "labels": {"shelf": "2"}, "time": 1767225600}`, a list of those, or
+`{"points": [...]}` (500 points and 64 KB a request, 5 requests a second; points of a
+series oldest first, up to 30 days old). Tokens are stored hashed, open nothing but this
+route, and stop working the moment they are revoked.
+
+**MQTT.** Name the broker in `panel.json`, and map topics in a module:
+
+```jsonc
+// panel.json
+"mqtt": {"home": {"url": "mqtt://127.0.0.1:1883", "user": "panel", "passwordFile": "/config/local/mqtt.pass"}}
+// modules/climate.json
+{"title": "Climate", "enabled": true,
+ "receive": [{"broker": "home", "topic": "home/{room}/climate", "series": [
+   {"name": "climate.temp", "labels": {"room": "{room}"}, "path": "temperature", "unit": "°C", "label": "{room}"}]}]}
+```
+
+`{room}` matches one level of the topic and can be used in names and labels; `+` and `#` work too.
+`path` is dotted (none: the message itself); `scale`, `offset` and `of` (divide by another
+path) convert it. MQTT 3.1.1, QoS 0, without TLS.
+
+## Modules
+
+A module is one device in one file, off until a layer says `"enabled": true`. `vars` fill
+`${NAME}` in it, so your own layer only needs `{"enabled": true, "vars": {"URL": "http://127.0.0.1:9000"}}`.
+
+| key | |
+|---|---|
+| `title`, `text`, `enabled`, `vars` | |
+| `series` | how the page calls them: `{"lamp.power": {"label", "unit", "names": {"0": "off"}}}` |
+| `receive` | MQTT topics to series (above) |
+| `poll` | a source read now and then: `[{"source": "lamp", "every": "30s", "series": [{"name": "lamp.power", "path": "w"}]}]` |
+| `sources`, `actions` | as anywhere; names start with the module's id |
+| `cards` | what it offers to boards: a chart, or `{"id", "title", "type": "widgets", "source", "w", "h", "widgets": [...]}` with any widgets |
+
+A module with a mistake stays out and says why at the top of the page; the others go on.
+
+## Boards
+
+`{"type": "board", "board": "home", "lang": "en"}` in a tab is a page of cards built by clicking: pick
+series, type (line, area, bars, number, gauge, timeline), period, aggregation, colours and
+size; reorder, duplicate, remove, undo, export and import. `lang` is `en` or `pt`. It is saved in
+`DATA_DIR/boards/<board>.json` (the previous version as `.bak`); until then it shows every
+card of the modules that are on. Two controls show the state of a series and set it with an action:
+
+```json
+{"type": "switch", "label": "lamp", "series": "lamp.state", "action": "lamp-set", "param": "state", "values": ["off", "on"]}
+{"type": "slider", "label": "blind", "series": "blind.pos", "action": "blind-set", "param": "pos", "min": 0, "max": 100, "unit": "%"}
+```
+
 ## Theme
 
 `theme.json` sets CSS variables (`vars`: colours, `--font`, `--radius`), `gradients` (stops
@@ -184,7 +250,7 @@ strict pattern, so nothing can be injected into the Caddyfile.
 
 ## Security
 
-There is no login of its own. Every request, and every open stream every 20 s, is checked
+There is no login of its own. Every request but `POST /api/ingest` (write tokens, above), and every open stream every 20 s, is checked
 against `AUTH_URL` with the session cookie, so logging out elsewhere applies here too. POSTs
 need an `Origin` equal to the host (CSRF). Sources and actions are only what the config
 declares, with checked parameters, and the page never learns their URLs or commands. pid 1,

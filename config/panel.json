@@ -14,7 +14,12 @@
     "process":        {"type": "builtin", "builtin": "process", "every": "5s"},
     "history":        {"type": "builtin", "builtin": "history"},
     "journal":        {"type": "builtin", "builtin": "journal", "every": "3s"},
-    "container-logs": {"type": "builtin", "builtin": "container-logs", "every": "3s"}
+    "container-logs": {"type": "builtin", "builtin": "container-logs", "every": "3s"},
+    "series":         {"type": "builtin", "builtin": "series", "every": "5s"},
+    "series-data":    {"type": "builtin", "builtin": "series-data"},
+    "board":          {"type": "builtin", "builtin": "board"},
+    "ingest-tokens":  {"type": "builtin", "builtin": "ingest-tokens", "every": "30s"},
+    "brokers":        {"type": "builtin", "builtin": "brokers", "every": "10s"}
   },
 
   "actions": {
@@ -23,7 +28,11 @@
     "container": {"type": "builtin", "builtin": "container", "label": "{action} {name}", "done": "{name}: {action} done"},
     "unit":      {"type": "builtin", "builtin": "unit", "label": "{action} {unit}", "done": "{unit}: {action} done", "refresh": ["units"]},
     "power":     {"type": "builtin", "builtin": "power", "label": "{action} {$info.hostname}", "typed": "{$info.hostname}", "danger": true,
-                  "confirm": "{action|map:reboot=It is back in a minute or two.;poweroff=Someone will have to press its power button to start it again.}", "done": "{$info.hostname}: {action} started"}
+                  "confirm": "{action|map:reboot=It is back in a minute or two.;poweroff=Someone will have to press its power button to start it again.}", "done": "{$info.hostname}: {action} started"},
+    "board-save":          {"type": "builtin", "builtin": "board-save"},
+    "series-delete":       {"type": "builtin", "builtin": "series-delete", "danger": true},
+    "ingest-token-new":    {"type": "builtin", "builtin": "ingest-token-new"},
+    "ingest-token-revoke": {"type": "builtin", "builtin": "ingest-token-revoke", "danger": true}
   },
 
   "buttons": [

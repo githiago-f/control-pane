@@ -20,6 +20,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"os"
@@ -37,10 +38,14 @@ type param struct {
 	Default  string   `json:"default,omitempty"`
 	Optional bool     `json:"optional,omitempty"`
 	Secret   bool     `json:"secret,omitempty"` // the page asks for it with a password field
+	// "number": a number from Min to Max, passed on as one; "json": any JSON value, for
+	// builtins that check it themselves;
 	// "map": an object of string values (keys must match KeyPattern, values Pattern);
 	// "list": strings that must each match Pattern
-	Type       string `json:"type,omitempty"`
-	KeyPattern string `json:"keyPattern,omitempty"`
+	Type       string   `json:"type,omitempty"`
+	KeyPattern string   `json:"keyPattern,omitempty"`
+	Min        *float64 `json:"min,omitempty"`
+	Max        *float64 `json:"max,omitempty"`
 
 	re, keyRe *regexp.Regexp
 }
@@ -54,8 +59,13 @@ type source struct {
 	Query   map[string]string `json:"query,omitempty"`
 	Body    any               `json:"body,omitempty"`
 	Session bool              `json:"session,omitempty"` // forward the visitor's session cookie and Origin
+	Login   *serviceLogin     `json:"login,omitempty"`   // the service has a password of its own (login.go)
 	Command []string          `json:"command,omitempty"`
 	Path    string            `json:"path,omitempty"`
+	Broker  string            `json:"broker,omitempty"` // for type mqtt: publish Payload to Topic
+	Topic   string            `json:"topic,omitempty"`
+	Payload any               `json:"payload,omitempty"` // text, or JSON filled like body
+	Retain  bool              `json:"retain,omitempty"`
 	Parse   string            `json:"parse,omitempty"` // json (default for http), text, lines, jsonl
 	Select  string            `json:"select,omitempty"`
 	Every   duration          `json:"every,omitempty"` // how often the page refreshes it
@@ -77,6 +87,14 @@ type source struct {
 }
 
 var builtinParams = map[string]map[string]*param{
+	"series-data": {"series": {Pattern: `^[A-Za-z0-9_.,=;{}-]+$`}, "range": {Enum: sortedKeys(seriesRanges), Default: "24h"},
+		"bucket": {Enum: append(sortedKeys(seriesBuckets), "all"), Optional: true}, "agg": {Enum: seriesAggs, Default: "avg"}},
+	"board":               {"board": {Pattern: idPattern.String()}},
+	"board-save":          {"board": {Pattern: idPattern.String()}, "rev": {Pattern: `^[0-9]{1,9}$`}, "cards": {Type: "json"}},
+	"series-delete":       {"series": {Pattern: seriesID.String()}},
+	"ingest-token-new":    {"name": {Pattern: tokenName.String(), Label: "name (a-z, 0-9, _ and -)"}},
+	"ingest-token-revoke": {"name": {Pattern: tokenName.String()}},
+
 	"process":        {"pid": {Pattern: `^[0-9]{1,10}$`}, "start": {Pattern: `^[0-9]{1,20}$`}},
 	"history":        {"range": {Enum: []string{"15m", "1h", "6h", "24h", "7d"}, Default: "1h"}, "series": {Pattern: `^[a-z0-9_,.-]*$`, Optional: true}},
 	"journal":        {"unit": {Pattern: unitName.String(), Optional: true}},
@@ -88,9 +106,11 @@ var builtinParams = map[string]map[string]*param{
 	"power":          {"action": {Enum: []string{"reboot", "poweroff"}}, "confirm": {Pattern: `^[A-Za-z0-9.-]{1,64}$`}},
 }
 
-var builtinSources = map[string]bool{"system": true, "procs": true, "docker": true, "info": true, "units": true,
+var builtinSources = map[string]bool{"series": true, "series-data": true, "board": true, "ingest-tokens": true, "brokers": true,
+	"system": true, "procs": true, "docker": true, "info": true, "units": true,
 	"process": true, "history": true, "journal": true, "container-logs": true}
-var builtinActions = map[string]bool{"signal": true, "renice": true, "container": true, "unit": true, "power": true}
+var builtinActions = map[string]bool{"board-save": true, "series-delete": true, "ingest-token-new": true, "ingest-token-revoke": true,
+	"signal": true, "renice": true, "container": true, "unit": true, "power": true}
 
 // streamed sources arrive with every tick instead of being fetched
 var streamed = map[string]bool{"system": true, "procs": true, "docker": true}
@@ -132,6 +152,11 @@ func (s *source) prepare(name string, action bool) error {
 		if s.URL == "" {
 			return errors.New("http needs a url")
 		}
+		if s.Login != nil {
+			if err := s.Login.check(s); err != nil {
+				return err
+			}
+		}
 		if s.Method == "" {
 			s.Method = map[bool]string{true: "POST", false: "GET"}[action]
 		}
@@ -139,14 +164,24 @@ func (s *source) prepare(name string, action bool) error {
 		if len(s.Command) == 0 {
 			return errors.New("exec needs a command")
 		}
+	case "mqtt":
+		if !action {
+			return errors.New("mqtt is for actions; a module's \"receive\" reads topics")
+		}
+		if s.Broker == "" || s.Topic == "" || s.Payload == nil {
+			return errors.New("mqtt needs a broker, a topic and a payload")
+		}
+		if strings.ContainsAny(s.Topic, "+#") {
+			return errors.New("the topic of an action has no wildcards")
+		}
 	case "file":
 		if !strings.HasPrefix(s.Path, "/") {
 			return errors.New("file needs an absolute path")
 		}
 	default:
-		return fmt.Errorf("type %q: builtin, http, exec or file", s.Type)
+		return fmt.Errorf("type %q: builtin, http, exec, file or mqtt", s.Type)
 	}
-	for _, text := range append(append([]string{s.URL, s.Path}, s.Command...), mapValues(s.Headers)...) {
+	for _, text := range append(append([]string{s.URL, s.Path, s.Topic}, s.Command...), mapValues(s.Headers)...) {
 		for _, m := range envRef.FindAllStringSubmatch(text, -1) {
 			if _, ok := os.LookupEnv(m[1]); !ok {
 				return fmt.Errorf("uses ${%s}, which is not set", m[1])
@@ -157,7 +192,13 @@ func (s *source) prepare(name string, action bool) error {
 		if !idPattern.MatchString(k) {
 			return fmt.Errorf("param %q: a-z, 0-9, - and _", k)
 		}
-		if p.Pattern == "" && p.Enum == nil {
+		if p.Type == "json" && s.Type != "builtin" {
+			return fmt.Errorf("param %q: json is only for builtins", k)
+		}
+		if p.Type == "number" && (p.Min == nil || p.Max == nil) {
+			return fmt.Errorf("param %q: a number needs min and max", k)
+		}
+		if p.Pattern == "" && p.Enum == nil && p.Type != "number" && p.Type != "json" {
 			return fmt.Errorf("param %q needs a pattern or an enum", k)
 		}
 		var err error
@@ -235,6 +276,14 @@ func (s *source) values(in map[string]any) (map[string]any, error) {
 				return nil, fmt.Errorf("%s: %q is not allowed", label(k, p), clip(str, 40))
 			}
 			out[k] = str
+		case "number":
+			f, ok := toFloat(v)
+			if _, isBool := v.(bool); !ok || isBool || math.IsNaN(f) || f < *p.Min || f > *p.Max {
+				return nil, fmt.Errorf("%s: a number from %g to %g", label(k, p), *p.Min, *p.Max)
+			}
+			out[k] = f
+		case "json":
+			out[k] = v
 		case "map":
 			m, _ := v.(map[string]any)
 			clean := map[string]any{}
@@ -277,8 +326,11 @@ var paramRef = regexp.MustCompile(`\{([a-z0-9][a-z0-9_-]*)\}`)
 func fill(text string, vals map[string]any, esc func(string) string) string {
 	text = envRef.ReplaceAllStringFunc(text, func(m string) string { return os.Getenv(m[2 : len(m)-1]) })
 	return paramRef.ReplaceAllStringFunc(text, func(m string) string {
-		if v, ok := vals[m[1:len(m)-1]].(string); ok {
+		switch v := vals[m[1:len(m)-1]].(type) {
+		case string:
 			return esc(v)
+		case float64:
+			return strconv.FormatFloat(v, 'f', -1, 64)
 		}
 		return m
 	})
@@ -323,6 +375,16 @@ type caller struct {
 var httpClient = &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 
 func (s *source) fetchHTTP(ctx context.Context, vals map[string]any, who caller) (any, error) {
+	if s.Login != nil {
+		return s.Login.with(ctx, func(c *http.Cookie) (any, error) { return s.request(ctx, vals, who, c) })
+	}
+	return s.request(ctx, vals, who, nil)
+}
+
+// errLoggedOut: the service answered 401.
+var errLoggedOut = errors.New("the service asks for its password")
+
+func (s *source) request(ctx context.Context, vals map[string]any, who caller, own *http.Cookie) (any, error) {
 	u, err := url.Parse(fill(s.URL, vals, url.PathEscape))
 	if err != nil {
 		return nil, err
@@ -355,6 +417,9 @@ func (s *source) fetchHTTP(ctx context.Context, vals map[string]any, who caller)
 	for k, v := range s.Headers {
 		req.Header.Set(k, fill(v, vals, same))
 	}
+	if own != nil {
+		req.AddCookie(own)
+	}
 	if s.Session {
 		if who.cookie != nil {
 			req.AddCookie(&http.Cookie{Name: who.cookie.Name, Value: who.cookie.Value})
@@ -372,6 +437,9 @@ func (s *source) fetchHTTP(ctx context.Context, vals map[string]any, who caller)
 	b, err := io.ReadAll(io.LimitReader(res.Body, 16<<20))
 	if err != nil {
 		return nil, err
+	}
+	if s.Login != nil && res.StatusCode == http.StatusUnauthorized {
+		return nil, errLoggedOut
 	}
 	if res.StatusCode >= 300 {
 		var e struct{ Error, Message string }

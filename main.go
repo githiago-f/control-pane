@@ -5,7 +5,12 @@
 // cgroups, streams to the page over SSE and keeps a week of history in one small file.
 //
 // It has no login of its own: every request is checked against an auth service (labctl's
-// /auth/check) with the visitor's session cookie.
+// /auth/check) with the visitor's session cookie. The one exception is POST /api/ingest, where
+// devices hand in measurements with a write token of their own (ingest.go).
+//
+//	control-pane                     serve
+//	control-pane check               validate the config layers
+//	control-pane token new NAME      a write token for a device (also: list, revoke NAME)
 package main
 
 import (
@@ -23,6 +28,7 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	_ "time/tzdata" // the image has no zone files; days on charts follow TZ
 )
 
 //go:embed config
@@ -96,6 +102,15 @@ func main() {
 		fmt.Printf("config ok: %d tab(s), %d history series\n", len(panel.Tabs), len(panel.History.Series))
 		return
 	}
+	if len(os.Args) > 1 {
+		if os.Args[1] != "token" {
+			log.Fatal("usage: control-pane [check | token new NAME | token list | token revoke NAME]")
+		}
+		if err := tokenCommand(cfg.dataDir, os.Args[2:], os.Stdout); err != nil {
+			log.Fatal("control-pane: ", err)
+		}
+		return
+	}
 	if err != nil {
 		log.Fatal("control-pane: ", err)
 	}
@@ -107,10 +122,19 @@ func main() {
 		log.Fatal("control-pane: history: ", err)
 	}
 
+	store, err := openSeries(filepath.Join(cfg.dataDir, "series"))
+	if err != nil {
+		log.Fatal("control-pane: series: ", err)
+	}
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
 	e := newEngine(cfg, hist, panel)
+	e.series, e.ingest = store, newIngest(cfg.dataDir, store)
+	go store.keepFlushing(ctx.Done())
+	go e.keepMQTT(ctx)
+	go e.pollModules(ctx)
 	go e.run(ctx)
 	go e.docker.watch(ctx, e.hub)
 	go e.pollHistory(ctx)
@@ -123,7 +147,9 @@ func main() {
 		ReadHeaderTimeout: 10 * time.Second,
 		BaseContext:       func(net.Listener) context.Context { return ctx }, // ends open streams
 	}
+	closed := make(chan struct{})
 	go func() {
+		defer close(closed)
 		<-ctx.Done()
 		c, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
@@ -132,5 +158,9 @@ func main() {
 	log.Printf("control-pane on http://%s%s/ (%d tabs, host root %q, auth %s)", cfg.listen, cfg.base, len(panel.Tabs), cfg.hostRoot, cfg.authURL)
 	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
 		log.Fatal(err)
+	}
+	<-closed
+	if err := store.flush(); err != nil {
+		log.Printf("series: %v", err)
 	}
 }

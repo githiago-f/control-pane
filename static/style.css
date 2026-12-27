@@ -131,3 +131,60 @@ pre.log{height:min(64vh,700px)}
 .repeat-item .line>span:first-child{color:var(--text);font-weight:700}
 .strong{font-weight:700}
 .tab-grid>.w-history{grid-column:1/-1}
+
+/* the board: cards the visitor arranges */
+.tab-grid>.w-board{grid-column:1/-1}
+.bd-bar{margin-bottom:20px}
+.bd-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px 12px}
+.bd-empty{grid-column:1/-1}
+.w-board>.errors{margin:0 0 18px}
+.tile{min-height:150px}.tile.w2{grid-column:span 2}.tile.w3{grid-column:span 3}.tile.w4{grid-column:1/-1}
+.tile>h2{max-width:calc(100% - 92px);overflow:hidden;text-overflow:ellipsis}
+.tile-note{position:absolute;top:-11px;right:10px}.tile-note:empty{display:none}
+button.quiet{border:0;padding:0 6px;color:var(--o2);background:linear-gradient(var(--crust) 50%,var(--base) 50%)}button.quiet:hover{color:var(--text)}
+.tile-body{flex:1;display:flex;flex-direction:column;gap:8px;min-height:0;position:relative}
+.tile-body.stale{opacity:.6}
+.tile-body>canvas{height:170px;touch-action:pan-y}.tile.h2 .tile-body>canvas{height:300px}.tile.h3 .tile-body>canvas{height:460px}
+.tile-body .legend{min-height:20px}.legend .keys{display:flex;gap:2px 12px;flex-wrap:wrap}.tile-body p{margin:0;overflow-wrap:anywhere}
+.tile-body .tip{position:absolute;pointer-events:none;background:var(--crust);border:1px solid var(--s2);border-radius:7px;padding:5px 9px;white-space:nowrap;z-index:2}
+.tile .big{font-size:28px;line-height:1.15;overflow-wrap:anywhere}
+.tile-body.chart-number>canvas{height:auto;flex:1;min-height:44px}
+.tile.h2 .chart-number .big,.tile.h3 .chart-number .big{font-size:44px}
+.tile-body.chart-gauge{align-items:center;gap:0}.tile-body.chart-gauge>canvas{order:-1;height:96px}.tile.h2 .chart-gauge>canvas{height:190px}.tile.h3 .chart-gauge>canvas{height:300px}
+.tile-body.chart-gauge .big{font-size:24px}
+.tile-tools{display:none;gap:4px;flex-wrap:wrap;justify-content:flex-end;margin-bottom:8px}
+.editing .tile-tools{display:flex}.editing .tile{border-style:dashed}
+.tile-tools button{min-width:30px;padding:3px 7px}
+
+.control{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.w-slider .control{flex-direction:column;align-items:stretch;gap:2px}
+input[type=range]{width:100%;padding:0;height:28px;background:none;border:0;touch-action:pan-y}
+.switch{width:46px;height:26px;border-radius:13px;padding:2px;flex:none}.switch i{display:block;width:20px;height:20px;border-radius:50%;background:var(--o1);transition:transform .15s}
+.switch[aria-checked=true]{background:var(--ok);border-color:var(--ok)}.switch[aria-checked=true] i{transform:translateX(20px);background:var(--crust)}
+
+/* its dialogs */
+input{accent-color:var(--accent)}
+.build-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:18px;align-items:start}
+.build .row[role=group]{justify-content:flex-start;margin:0}.stage>h2{background:var(--base)}
+.stage{position:sticky;top:12px;margin-top:10px;min-height:240px}
+.build .label{color:var(--sub);margin:8px 0 4px}
+.picks{border:1px solid var(--s1);border-radius:7px;max-height:210px;overflow:auto;padding:4px 8px;margin-top:4px}
+dialog label.pick{display:flex;gap:10px;align-items:center;margin:0;padding:4px 0;color:var(--text);cursor:pointer}dialog label.pick input{width:auto;margin:0;flex:none}
+.pick.no{opacity:.5;cursor:default}.pick-name{flex:1;display:flex;flex-direction:column;overflow-wrap:anywhere}
+.pickline{align-items:center;padding:4px 0}
+.pickcolor{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}.pickcolor input{flex:1 1 130px}
+.swatches{display:flex;gap:4px;flex-wrap:wrap}.swatch{width:22px;height:22px;padding:0;border-radius:6px;background:var(--k);border:2px solid var(--base)}
+.swatch[aria-checked=true]{outline:2px solid var(--text);outline-offset:0}
+.pairs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:0 12px}
+summary{cursor:pointer;color:var(--sub);margin-top:6px}
+.sheet{max-height:60vh}
+dialog td small{display:block}dialog section{margin-bottom:16px}dialog h4{margin:0 0 6px;color:var(--sub);font-weight:700}
+dialog .row.token-new{justify-content:flex-start;margin:10px 0}.token-new input{flex:1 1 220px}
+.plain{margin:0;padding:0;list-style:none}
+
+@media (max-width:1100px){.bd-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tile.w3{grid-column:1/-1}}
+@media (max-width:700px){
+  .tile.w2{grid-column:1/-1}.build-cols{grid-template-columns:minmax(0,1fr)}.stage{position:relative;top:0;order:-1;min-height:0}
+  .tile-tools button{min-width:36px;padding:6px 8px}.swatch{width:30px;height:30px}
+}
+@media (prefers-reduced-motion:reduce){.switch i{transition:none}}

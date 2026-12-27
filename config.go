@@ -2,13 +2,14 @@ package main
 
 // The panel is described by JSON files, read from layers: the defaults built into the binary
 // (config/), then each directory of CONFIG_DIRS in order. A later layer's file replaces the
-// earlier one with the same path, except panel.json, theme.json and routes.json, whose keys are
-// merged, so a layer can add one source or one route without repeating the rest.
+// earlier one with the same path, except panel.json, theme.json, routes.json and modules, whose
+// keys are merged, so a layer can add one source or one route without repeating the rest.
 //
 //	panel.json       title, links, header buttons, sources, actions, history series
 //	theme.json       CSS variables, gradients, chart palette
 //	routes.json      other services Caddy serves (see routes.go)
 //	tabs/<id>.json   one tab each: layout, widgets, and its own sources and actions
+//	modules/<id>.json  one device each: what it measures and what it can do (see modules.go)
 //	widgets/*.js     extra widget types; assets/*  styles, images
 
 import (
@@ -31,26 +32,31 @@ type link struct {
 }
 
 type panelConfig struct {
-	Title     string             `json:"title"`
-	Login     string             `json:"login"`  // where to send a visitor without a session; {next} is the page
-	Logout    string             `json:"logout"` // POSTed by the log out button ("" = no button)
-	Cookie    string             `json:"cookie"` // the session cookie the auth service reads
-	Links     []link             `json:"links"`
-	Buttons   []json.RawMessage  `json:"buttons"` // header buttons, as widgets of type "button"
-	Redirects map[string]string  `json:"redirects"`
-	Scripts   []string           `json:"scripts"` // extra widget code, from widgets/
-	Styles    []string           `json:"styles"`  // extra CSS, from assets/
-	Sources   map[string]*source `json:"sources"`
-	Actions   map[string]*source `json:"actions"`
-	History   historyConfig      `json:"history"`
-	Formats   map[string]string  `json:"formats"` // named templates the page can reuse
-	Extra     map[string]any     `json:"extra"`   // anything custom widgets want
-	Defaults  map[string]any     `json:"defaults"`
-	Theme     map[string]any     `json:"-"`
-	Tabs      []*tab             `json:"-"`
-	Routes    *routesConfig      `json:"-"`
-	Assets    map[string]fs.FS   `json:"-"` // served file -> layer it comes from
-	Errors    []string           `json:"-"`
+	Title     string                 `json:"title"`
+	Login     string                 `json:"login"`  // where to send a visitor without a session; {next} is the page
+	Logout    string                 `json:"logout"` // POSTed by the log out button ("" = no button)
+	Cookie    string                 `json:"cookie"` // the session cookie the auth service reads
+	Links     []link                 `json:"links"`
+	Buttons   []json.RawMessage      `json:"buttons"` // header buttons, as widgets of type "button"
+	Redirects map[string]string      `json:"redirects"`
+	Scripts   []string               `json:"scripts"` // extra widget code, from widgets/
+	Styles    []string               `json:"styles"`  // extra CSS, from assets/
+	Sources   map[string]*source     `json:"sources"`
+	Actions   map[string]*source     `json:"actions"`
+	History   historyConfig          `json:"history"`
+	Formats   map[string]string      `json:"formats"` // named templates the page can reuse
+	Extra     map[string]any         `json:"extra"`   // anything custom widgets want
+	Defaults  map[string]any         `json:"defaults"`
+	MQTT      map[string]*broker     `json:"mqtt"` // brokers, by the name modules and actions use
+	Theme     map[string]any         `json:"-"`
+	Tabs      []*tab                 `json:"-"`
+	Routes    *routesConfig          `json:"-"`
+	Assets    map[string]fs.FS       `json:"-"` // served file -> layer it comes from
+	Errors    []string               `json:"-"`
+	Modules   []*module              `json:"-"`
+	Declared  map[string]*seriesDecl `json:"-"`
+	Receive   []*receive             `json:"-"`
+	Poll      []*poll                `json:"-"`
 	stamp     string
 }
 
@@ -107,7 +113,8 @@ func strictJSON(b []byte, v any) error {
 func loadPanel(layers []fs.FS, names []string) (*panelConfig, error) {
 	p := &panelConfig{Sources: map[string]*source{}, Actions: map[string]*source{}, Theme: map[string]any{},
 		Redirects: map[string]string{}, Formats: map[string]string{}, Extra: map[string]any{}, Defaults: map[string]any{},
-		Assets: map[string]fs.FS{}}
+		Assets: map[string]fs.FS{}, MQTT: map[string]*broker{}, Declared: map[string]*seriesDecl{}}
+	modules := map[string]map[string]any{}
 	tabs := map[string]*tab{}
 	var stamp strings.Builder
 	series := map[string]int{}
@@ -162,6 +169,21 @@ func loadPanel(layers []fs.FS, names []string) (*panelConfig, error) {
 					return nil
 				}
 				tabs[t.ID] = &t
+			case dir == "modules" && strings.HasSuffix(name, ".json"):
+				var m map[string]any
+				if err := json.Unmarshal(b, &m); err != nil {
+					errf(name, err)
+					return nil
+				}
+				id := strings.TrimSuffix(path.Base(name), ".json")
+				if !idPattern.MatchString(id) {
+					errf(name, fmt.Errorf("file name %q: a-z, 0-9, - and _", id))
+					return nil
+				}
+				if modules[id] == nil {
+					modules[id] = map[string]any{}
+				}
+				mergeMaps(modules[id], m)
 			case dir == "widgets" || dir == "assets":
 				p.Assets[name] = layer
 			}
@@ -180,6 +202,13 @@ func loadPanel(layers []fs.FS, names []string) (*panelConfig, error) {
 		return p.Tabs[i].ID < p.Tabs[j].ID
 	})
 	p.stamp = stamp.String()
+	for _, name := range sortedKeys(p.MQTT) {
+		if _, err := p.MQTT[name].address(); err != nil {
+			p.Errors = append(p.Errors, fmt.Sprintf("mqtt %q: %v", name, err))
+			delete(p.MQTT, name)
+		}
+	}
+	p.addModules(modules)
 	p.check()
 	if len(p.Tabs) == 0 {
 		return p, errors.New("no tabs: " + strings.Join(p.Errors, "; "))
@@ -218,6 +247,11 @@ func (p *panelConfig) merge(l *panelConfig, series map[string]int) {
 	}
 	for k, v := range l.Actions {
 		p.Actions[k] = v
+	}
+	for k, v := range l.MQTT {
+		if v != nil {
+			p.MQTT[k] = v
+		}
 	}
 	for k, v := range l.Formats {
 		p.Formats[k] = v
@@ -270,7 +304,11 @@ func (p *panelConfig) check() {
 	prep := func(where string, m map[string]*source, action bool) {
 		for _, name := range sortedKeys(m) {
 			s := m[name]
-			if err := s.prepare(name, action); err != nil {
+			err := s.prepare(name, action)
+			if err == nil && s.Type == "mqtt" && p.MQTT[s.Broker] == nil {
+				err = fmt.Errorf("no MQTT broker named %q", s.Broker)
+			}
+			if err != nil {
 				p.Errors = append(p.Errors, fmt.Sprintf("%s %q: %v", where, name, err))
 				delete(m, name)
 			}
@@ -283,6 +321,19 @@ func (p *panelConfig) check() {
 		prep("tab "+t.ID+": action", t.Actions, true)
 		for _, w := range t.Widgets {
 			p.checkRefs("tab "+t.ID, t.ID, w)
+		}
+	}
+	for _, m := range p.Modules {
+		for _, c := range m.Cards {
+			if !m.Enabled {
+				break
+			}
+			if c.Source != "" && p.lookup("", c.Source, false) == nil {
+				p.Errors = append(p.Errors, fmt.Sprintf("module %s: card %q: no source named %q", m.ID, c.ID, c.Source))
+			}
+			for _, w := range c.Widgets {
+				p.checkRefs("module "+m.ID, "", w)
+			}
 		}
 	}
 	for _, b := range p.Buttons {

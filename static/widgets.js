@@ -25,6 +25,7 @@
   const redraw = new Set();
   new ResizeObserver(() => { for (const f of redraw) f(); }).observe(document.documentElement);
   const onResize = (ctx, f) => { redraw.add(f); ctx.onDestroy(() => redraw.delete(f)); };
+  panel.draw = { surface, onResize }; // for board.js and widgets of other layers
 
   // btop's braille graph: one column of dots per sample, newest at the right, coloured by height
   const PITCH = 4, DOT = 2.6;
@@ -177,7 +178,9 @@
   });
   W('buttons', (node, w, ctx) => {
     node.classList.add('row');
-    for (const b of w.items || []) node.append(ctx.build({ type: 'button', ...b }, ctx.child(node, ctx.scope)));
+    const kids = (w.items || []).map(b => ctx.build({ type: 'button', ...b }, ctx.child(node, ctx.scope)));
+    node.append(...kids);
+    return { update: d => { for (const k of kids) k._deliver(d); } }; // so "when" and labels see the box's data
   });
 
   // ---------------------------------------------------------------- lines and meters

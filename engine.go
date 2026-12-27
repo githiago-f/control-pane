@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"log"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -72,13 +73,20 @@ type engine struct {
 	cache  map[string]cached
 	prev   map[string]float64 // counters, for series with "rate"
 
+	series *seriesStore
+	boards *boardStore
+	ingest *ingest
+	mqtt   mqttHub
+	held   map[string]heldSample // MQTT samples that came too soon after another
+	told   map[string]string     // problems already in the log
+
 	routeErr string // the last Caddy reload that failed, until one succeeds
 }
 
 func newEngine(env config, hist *history, p *panelConfig) *engine {
 	e := &engine{env: env, hist: hist, panel: p, docker: newDocker(env), hub: &hub{subs: map[chan []byte]struct{}{}},
 		sys: &system{hostRoot: env.hostRoot}, procs: &processes{hostRoot: env.hostRoot},
-		latest: map[string]any{}, polled: map[string]cached{}, cache: map[string]cached{}, prev: map[string]float64{}}
+		latest: map[string]any{}, polled: map[string]cached{}, cache: map[string]cached{}, prev: map[string]float64{}, told: map[string]string{}, held: map[string]heldSample{}, boards: &boardStore{dir: filepath.Join(env.dataDir, "boards")}}
 	e.info = e.sys.info()
 	return e
 }
@@ -336,6 +344,8 @@ func (e *engine) call(ctx context.Context, src *source, vals map[string]any, who
 		if out, err = e.env.hostCommand(ctx, time.Duration(src.Timeout), args[0], args[1:]...); err == nil {
 			v, err = parse([]byte(out), src.Parse, "text")
 		}
+	case "mqtt":
+		err = e.publish(src, vals)
 	case "file":
 		var b []byte
 		p := fill(src.Path, vals, same)
@@ -409,6 +419,20 @@ func (e *engine) builtinSource(ctx context.Context, name string, v map[string]an
 			only = strings.Split(s, ",")
 		}
 		return asJSON(e.hist.query(time.Now(), spans[str(v["range"])], e.env.interval, only))
+	case "series":
+		return asJSON(e.series.list(e.config().Declared))
+	case "series-data":
+		ids := strings.Split(str(v["series"]), ";")
+		if len(ids) > 6 {
+			return nil, badRequest{errors.New("at most 6 series at a time")}
+		}
+		return e.series.query(ids, str(v["range"]), str(v["bucket"]), str(v["agg"])), nil
+	case "board":
+		return e.board(str(v["board"]))
+	case "ingest-tokens":
+		return asJSON(e.ingest.list())
+	case "brokers":
+		return asJSON(e.brokers())
 	case "journal":
 		return e.env.journal(ctx, str(v["unit"]))
 	case "container-logs":
@@ -421,6 +445,17 @@ func (e *engine) builtinAction(ctx context.Context, name string, v map[string]an
 	pid, _ := strconv.Atoi(str(v["pid"]))
 	id := procID{pid, atou(str(v["start"]))}
 	switch name {
+	case "board-save":
+		rev, _ := strconv.Atoi(str(v["rev"]))
+		n, err := e.boards.save(str(v["board"]), rev, v["cards"])
+		return map[string]any{"rev": n}, err
+	case "series-delete":
+		return nil, e.series.remove(str(v["series"]))
+	case "ingest-token-new":
+		t, err := e.ingest.create(str(v["name"]))
+		return map[string]any{"token": t}, err
+	case "ingest-token-revoke":
+		return nil, e.ingest.revoke(str(v["name"]))
 	case "signal":
 		return nil, id.signal(str(v["signal"]))
 	case "renice":

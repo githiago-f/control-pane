@@ -193,7 +193,7 @@ const panel = (() => {
     const d = dialog();
     for (const f of onClose.splice(0)) f();
     d.className = wide ? 'wide' : '';
-    d.replaceChildren(...content);
+    d.replaceChildren(...content.filter(n => n != null));
     if (!d.open) d.showModal();
   }
   const closer = (label = 'cancel') => el('button', { type: 'button', onclick: () => dialog().close() }, label);

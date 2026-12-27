@@ -49,6 +49,7 @@ func (s *server) routes() http.Handler {
 	mux.Handle("GET "+b+"/api/stream", s.api(s.stream))
 	mux.Handle("GET "+b+"/api/source/{name}", s.api(s.source))
 	mux.Handle("POST "+b+"/api/action/{name}", s.api(s.action))
+	mux.Handle("POST "+b+"/api/ingest", s.eng.ingest) // no login: a write token of its own (ingest.go)
 	mux.Handle("GET "+b+"/x/{file...}", s.page(http.HandlerFunc(s.asset)))
 	mux.Handle("GET "+b+"/", s.page(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rel := strings.TrimPrefix(r.URL.Path, b)
