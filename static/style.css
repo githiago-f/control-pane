@@ -123,7 +123,7 @@ pre.log{height:min(64vh,700px)}
   .tab-grid>.w,.box-body.flow-grid>.w{grid-area:auto!important}
   .box-body.flow-grid{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:none!important}
   .box-body.flow-row{flex-direction:column}
-  td.opt,th.opt,td.grow,th.grow{display:none}
+  td.opt,th.opt,td.grow:not(.keep),th.grow:not(.keep){display:none}td.keep{max-width:none;white-space:normal;overflow-wrap:anywhere}
   .tools input{width:104px}button{padding:5px 10px}
 }
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}

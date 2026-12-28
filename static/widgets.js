@@ -165,7 +165,7 @@
   // or "open": {"title": "...", "widgets": [...]} for a dialog of widgets
   function press(b, scope, ctx) {
     if (b.open) return ctx.openWidgets(ctx.tpl(b.open.title || b.label, scope), b.open.widgets, scope, b.open.wide !== false);
-    if (b.action) return ctx.run(b.action, scope, b);
+    if (b.action) return ctx.run(b.action, scope, b).then(out => { if (out && b.close) document.getElementById('dialog').close(); return out; });
   }
   W('button', (node, w, ctx) => {
     let scope = ctx.scope || {};
@@ -296,7 +296,7 @@
     const head = el('tr'), body = el('tbody'), scroll = el('div', { class: 'scroll', tabIndex: w.keys ? 0 : null }, el('table', {}, el('thead', {}, head), body));
     const count = el('span', { class: 'dim' }), foot = el('div', { class: 'foot' });
     node.append(scroll);
-    cols.forEach(c => head.append(el('th', { class: (c.align === 'right' ? 'r ' : '') + (c.narrow === false ? 'opt' : '') + (c.grow ? ' grow' : ''), scope: 'col' },
+    cols.forEach(c => head.append(el('th', { class: (c.align === 'right' ? 'r ' : '') + (c.narrow === false ? 'opt' : '') + (c.grow ? ' grow' : '') + (c.narrow === true ? ' keep' : ''), scope: 'col' },
       c.sort ? el('button', { onclick: () => sortBy(c.sort), title: c.help || '' }, c.label) : c.label)));
 
     // tools: filter, toggles, tree
@@ -367,7 +367,7 @@
         const p = pool[i];
         cols.forEach((c, k) => {
           setText(p.tds[k], (c.tree ? r._prefix : '') + ctx.tpl(c.value, r));
-          p.tds[k].className = (c.align === 'right' ? 'r ' : '') + (c.narrow === false ? 'opt ' : '') + (c.grow ? 'grow ' : '') + (c.tree ? 'tree ' : '') + classes(c.class, r);
+          p.tds[k].className = (c.align === 'right' ? 'r ' : '') + (c.narrow === false ? 'opt ' : '') + (c.grow ? 'grow ' : '') + (c.narrow === true ? 'keep ' : '') + (c.tree ? 'tree ' : '') + classes(c.class, r);
           if (c.title) p.tds[k].title = ctx.tpl(c.title, r);
         });
         for (const { b, n } of p.btns) { setText(n, ctx.tpl(b.label, r)); n.hidden = !panel.test(b.when, r); }

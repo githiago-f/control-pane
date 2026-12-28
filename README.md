@@ -129,14 +129,14 @@ inherit the source.
 | `lines` | label … value lines | `items` or `rows`, `label`, `value`, `class`, `title` |
 | `stat` | one big number | `label`, `value`, `sub` |
 | `bars` | top-N horizontal bars | `rows`, `label`, `value`, `text`, `color`, `limit` |
-| `table` | sortable rows | `rows`, `key`, `columns` [`label`, `value`, `sort`, `asc`, `align`, `grow`, `narrow`, `tree`, `class`, `help`], `sort`, `desc`, `filter`, `tree` {`id`, `parent`}, `toggles` [`label`, `hide`], `buttons` (per row), `selected` (for the selected row, with `key`), `open` (Enter / double click), `keys`, `count`, `empty` |
+| `table` | sortable rows | `rows`, `key`, `columns` [`label`, `value`, `sort`, `asc`, `align`, `grow`, `narrow`, `tree`, `class`, `help`], `sort`, `desc`, `filter`, `tree` {`id`, `parent`}, `toggles` [`label`, `hide`], `buttons` (per row), `selected` (for the selected row, with `key`), `open` (Enter / double click), `keys`, `count`, `empty`. On a phone a column with `narrow: false` or `grow` is left out; `narrow: true` keeps it, wrapped |
 | `history` | line charts of history series | `source`, `ranges`, `range`, `charts` [`title`, `format`, `max`, `min`, `binary`, `hideEmpty`, `series` [`name`, `label`, `color`]] |
 | `log` | text that follows its end | `source`, `params`, `every` |
 | `cards` | sticky notes | `rows`, `key`, `title`, `color` {`field`, `map`}, `meta`, `tags`, `body`, `sections`, `footer`, `right`, `filters` |
 | `form` | fields saved by one action | `rows`, `fields` {`name`, `value`, `secret`, `set`, `readonly`}, `submit` {`action`, `values`, `clear`} |
 | `fields` | a definition list | `items` [`label`, `value`] |
 | `text`, `pre`, `image`, `download` | text, preformatted text, an SVG or data: image, a file made from a value | `text` / `value`, `filename` |
-| `button`, `buttons` | run an action or open a dialog of widgets | `label`, `action`, `params`, `confirm`, `done`, `danger`, `primary`, `when`, `key`, `open` {`title`, `widgets`} |
+| `button`, `buttons` | run an action or open a dialog of widgets | `label`, `action`, `params`, `confirm`, `done`, `danger`, `primary`, `when`, `key`, `open` {`title`, `widgets`}, `close` (the dialog it is in, once the action worked) |
 
 ### Templates
 
